@@ -48,6 +48,17 @@ jobs:
           fi
           keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
 
+      - name: Check exported project files
+        run: |
+          echo "=== google-services.json ==="
+          [ -f app/google-services.json ] && echo "PRESENT" || echo "MISSING"
+          echo "=== res/drawable ==="
+          ls -la app/src/main/res/drawable || true
+          echo "=== res/font ==="
+          ls -la app/src/main/res/font || true
+          echo "=== res/values ==="
+          ls -la app/src/main/res/values || true
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -55,12 +66,22 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          set +e
+          CMD="gradle"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --stacktrace
-          else
-            gradle :app:assembleDebug --stacktrace
+            CMD="./gradlew"
           fi
+          $CMD :app:assembleDebug --no-configuration-cache -Dorg.gradle.jvmargs=-Xmx3g > /tmp/gradle-build.log 2>&1
+          EXIT_CODE=$?
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== KOTLIN / GRADLE ERRORS ==="
+            grep -E "e: |ERROR:|FAILURE:|What went wrong:|Caused by:" /tmp/gradle-build.log | head -n 40
+            echo "=== LAST 30 LINES ==="
+            tail -n 30 /tmp/gradle-build.log
+            exit $EXIT_CODE
+          fi
+          tail -n 20 /tmp/gradle-build.log
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
