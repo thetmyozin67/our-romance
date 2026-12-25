@@ -34,6 +34,20 @@ jobs:
             echo "::warning::sdkmanager not found at $SDKMANAGER; relying on preinstalled SDK."
           fi
 
+      - name: Restore google-services.json from GitHub Secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f app/google-services.json ]; then
+            echo "Found app/google-services.json in repository."
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          else
+            echo "::error::Missing app/google-services.json! Add GitHub Secret named GOOGLE_SERVICES_JSON containing your Firebase app/google-services.json contents (Repo Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
       - name: Restore project debug keystore for Google Sign-In
         run: |
           if [ -f debug.keystore.base64 ]; then
@@ -47,17 +61,6 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
           keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
-
-      - name: Check exported project files
-        run: |
-          echo "=== google-services.json ==="
-          [ -f app/google-services.json ] && echo "PRESENT" || echo "MISSING"
-          echo "=== res/drawable ==="
-          ls -la app/src/main/res/drawable || true
-          echo "=== res/font ==="
-          ls -la app/src/main/res/font || true
-          echo "=== res/values ==="
-          ls -la app/src/main/res/values || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
