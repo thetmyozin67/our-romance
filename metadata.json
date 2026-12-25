@@ -1,0 +1,6 @@
+{
+  "name": "Secret Room",
+  "description": "A cozy, private night-sky space for two with passcode lock, real-time chat, floating hearts, shared doodles, song sync, and Open When letters.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile linking an authenticated Google account to its active Secret Room.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "First name or nickname shown inside the Secret Room."
+        },
+        "activeRoomId": {
+          "type": "string",
+          "description": "Optional invite code / document ID of the user's currently active room."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Private shared sanctuary document for up to two partners.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the partner who created the room."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1 to 2) of member UIDs authorized to access this room."
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Display title for the shared sanctuary."
+        },
+        "passcodeHash": {
+          "type": "string",
+          "description": "Lowercase SHA-256 hex digest of the 4-digit room passcode."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the room creator."
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Display name of the second partner."
+        },
+        "ownerMood": {
+          "type": "string",
+          "enum": ["missing", "sleepy", "happy", "music", "hug"],
+          "description": "Live mood status key for the room creator."
+        },
+        "partnerMood": {
+          "type": "string",
+          "enum": ["missing", "sleepy", "happy", "music", "hug"],
+          "description": "Live mood status key for the second partner."
+        },
+        "songTitle": {
+          "type": "string",
+          "description": "Currently synced song title."
+        },
+        "songArtist": {
+          "type": "string",
+          "description": "Currently synced song artist."
+        },
+        "songUrl": {
+          "type": "string",
+          "description": "Optional Spotify or YouTube URL."
+        },
+        "songUpdatedBy": {
+          "type": "string",
+          "description": "Name of partner who last updated the synced song."
+        },
+        "lastThinkingSenderId": {
+          "type": "string",
+          "description": "UID of partner who last tapped Thinking of You."
+        },
+        "lastThinkingSenderName": {
+          "type": "string",
+          "description": "Name of partner who last tapped Thinking of You."
+        },
+        "lastThinkingCount": {
+          "type": "integer",
+          "description": "Monotonic counter incremented with FieldValue.increment(1) on Thinking of You taps."
+        },
+        "typingUid": {
+          "type": "string",
+          "description": "UID of partner currently typing, or empty string."
+        },
+        "typingName": {
+          "type": "string",
+          "description": "Name of partner currently typing, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "memberUids",
+        "roomName",
+        "passcodeHash",
+        "ownerName",
+        "partnerName",
+        "ownerMood",
+        "partnerMood",
+        "songTitle",
+        "songArtist",
+        "songUrl",
+        "songUpdatedBy",
+        "lastThinkingCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text, question card, thinking pulse, or doodle image message.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "UID of the sender."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UID list matching the parent room."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text or caption."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "doodle", "question", "thinking"],
+          "description": "Message rendering type."
+        },
+        "doodleData": {
+          "type": "string",
+          "description": "Optional compact Base64 PNG payload for doodle messages."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["senderId", "senderName", "memberUids", "text", "type", "createdAt"]
+    },
+    "OpenWhenLetter": {
+      "title": "OpenWhenLetter",
+      "description": "Interactive editable Open When envelope note shared inside a room.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Envelope headline."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Short teaser line on the envelope."
+        },
+        "note": {
+          "type": "string",
+          "description": "Editable letter body."
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["rose", "lavender", "amber"],
+          "description": "Visual accent palette key."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Name of partner who last edited the note."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized member UID list matching the parent room."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["title", "subtitle", "note", "accent", "updatedBy", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user metadata pointing to the user's active room."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Private shared Secret Room document for up to two partners."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time messages, question cards, and shared doodle images."
+    },
+    "/rooms/{roomId}/letters/{letterId}": {
+      "schema": { "$ref": "#/entities/OpenWhenLetter" },
+      "description": "Three interactive editable Open When envelope notes."
+    }
+  }
+}

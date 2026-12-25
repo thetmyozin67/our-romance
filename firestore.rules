@@ -1,0 +1,259 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMood(mood) {
+      return mood in ['missing', 'sleepy', 'happy', 'music', 'hug'];
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             (!('activeRoomId' in data) || (data.activeRoomId is string && data.activeRoomId.size() <= 64)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+             data.memberUids[0] is string &&
+             data.ownerId in data.memberUids &&
+             data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 40 &&
+             data.passcodeHash is string && data.passcodeHash.size() == 64 && data.passcodeHash.matches('^[a-f0-9]{64}$') &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40 &&
+             data.partnerName is string && data.partnerName.size() <= 40 &&
+             isValidMood(data.ownerMood) &&
+             isValidMood(data.partnerMood) &&
+             data.songTitle is string && data.songTitle.size() <= 100 &&
+             data.songArtist is string && data.songArtist.size() <= 80 &&
+             data.songUrl is string && data.songUrl.size() <= 300 &&
+             data.songUpdatedBy is string && data.songUpdatedBy.size() <= 40 &&
+             data.lastThinkingCount is int && data.lastThinkingCount >= 0 &&
+             (!('lastThinkingSenderId' in data) || (data.lastThinkingSenderId is string && data.lastThinkingSenderId.size() <= 128)) &&
+             (!('lastThinkingSenderName' in data) || (data.lastThinkingSenderName is string && data.lastThinkingSenderName.size() <= 40)) &&
+             (!('typingUid' in data) || (data.typingUid is string && data.typingUid.size() <= 128)) &&
+             (!('typingName' in data) || (data.typingName is string && data.typingName.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+             data.memberUids[0] is string &&
+             data.text is string && data.text.size() <= 1000 &&
+             data.type in ['text', 'doodle', 'question', 'thinking'] &&
+             (!('doodleData' in data) || (data.doodleData is string && data.doodleData.size() <= 300000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLetter(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 80 &&
+             data.note is string && data.note.size() <= 1500 &&
+             data.accent in ['rose', 'lavender', 'amber'] &&
+             data.updatedBy is string && data.updatedBy.size() <= 40 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+             data.memberUids[0] is string &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'activeRoomId', 'createdAt', 'updatedAt']) &&
+                       isValidUser(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeRoomId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() &&
+                    isValidRoomId(roomId) &&
+                    (request.auth.uid in existing().memberUids || existing().memberUids.size() < 2);
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidRoomId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'memberUids', 'roomName', 'passcodeHash',
+                         'ownerName', 'partnerName', 'ownerMood', 'partnerMood',
+                         'songTitle', 'songArtist', 'songUrl', 'songUpdatedBy',
+                         'lastThinkingCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'memberUids', 'roomName', 'passcodeHash',
+                         'ownerName', 'partnerName', 'ownerMood', 'partnerMood',
+                         'songTitle', 'songArtist', 'songUrl', 'songUpdatedBy',
+                         'lastThinkingSenderId', 'lastThinkingSenderName', 'lastThinkingCount',
+                         'typingUid', 'typingName', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidRoomId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Second partner joins via room invite code
+                         (
+                           existing().memberUids.size() == 1 &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids.size() == 2 &&
+                           existing().ownerId in incoming().memberUids &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'partnerName', 'updatedAt'])
+                         ) ||
+                         // Action 2: Member updates mood
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['ownerMood', 'partnerMood', 'updatedAt'])
+                         ) ||
+                         // Action 3: Member updates synced song
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['songTitle', 'songArtist', 'songUrl', 'songUpdatedBy', 'updatedAt'])
+                         ) ||
+                         // Action 4: Member sends Thinking of You pulse
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().lastThinkingSenderId == request.auth.uid &&
+                           incoming().lastThinkingCount == existing().lastThinkingCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastThinkingSenderId', 'lastThinkingSenderName', 'lastThinkingCount', 'updatedAt'])
+                         ) ||
+                         // Action 5: Member updates typing indicator
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['typingUid', 'typingName', 'updatedAt'])
+                         ) ||
+                         // Action 6: Member updates room settings (name, passcode, names)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['roomName', 'passcodeHash', 'ownerName', 'partnerName', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidRoomId(roomId) && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidRoomId(roomId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'memberUids', 'text', 'type', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'memberUids', 'text', 'type', 'doodleData', 'createdAt']) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidRoomId(roomId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+
+        allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+
+      match /letters/{letterId} {
+        allow get: if isSignedIn() && isValidId(letterId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidRoomId(roomId) &&
+                         isValidId(letterId) &&
+                         isValidLetter(incoming()) &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['title', 'subtitle', 'note', 'accent', 'updatedBy', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'subtitle', 'note', 'accent', 'updatedBy', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidRoomId(roomId) &&
+                         isValidId(letterId) &&
+                         isValidLetter(incoming()) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (
+                             incoming().memberUids == existing().memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedBy', 'updatedAt'])
+                           ) ||
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                             exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+                             request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+                             incoming().memberUids == get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids
+                           )
+                         );
+
+        allow delete: if false;
+      }
+    }
+  }
+}
