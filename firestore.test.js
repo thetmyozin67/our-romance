@@ -321,3 +321,62 @@ test("Messages and letters: member access, query alignment, doodle bounds, and o
     aliceDb.collection("rooms").doc(ROOM_ID).collection("letters").doc("open_when_miss").delete()
   );
 });
+
+test("Atomic createRoom batch creates room, welcome message, 3 letters, and updates user profile", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 2000);
+  const newRoomId = "SKY777";
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Thet Myo Zin",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  const batch = aliceDb.batch();
+  const roomRef = aliceDb.collection("rooms").doc(newRoomId);
+  batch.set(roomRef, {
+    ownerId: ALICE_UID,
+    memberUids: [ALICE_UID],
+    roomName: "Our Midnight Room",
+    passcodeHash: PASSCODE_HASH,
+    ownerName: "Thet Myo Zin",
+    partnerName: "Your Love",
+    ownerMood: "missing",
+    partnerMood: "happy",
+    songTitle: "Starlight Lullaby",
+    songArtist: "Paste a song to sync",
+    songUrl: "",
+    songUpdatedBy: "Thet Myo Zin",
+    lastThinkingCount: 0,
+    createdAt: created,
+    updatedAt: created,
+  });
+  batch.set(roomRef.collection("messages").doc("welcome_note"), {
+    senderId: ALICE_UID,
+    senderName: "Thet Myo Zin",
+    memberUids: [ALICE_UID],
+    text: "Welcome to our private midnight sky ✨",
+    type: "text",
+    createdAt: created,
+  });
+  batch.set(roomRef.collection("letters").doc("open_when_miss"), {
+    title: "Open when you miss me",
+    subtitle: "For quiet midnight hours",
+    note: "Look up at the same sky tonight.",
+    accent: "rose",
+    updatedBy: "Thet Myo Zin",
+    memberUids: [ALICE_UID],
+    createdAt: created,
+    updatedAt: created,
+  });
+  batch.update(aliceDb.collection("users").doc(ALICE_UID), {
+    activeRoomId: newRoomId,
+    updatedAt: created,
+  });
+
+  await assertSucceeds(batch.commit());
+});

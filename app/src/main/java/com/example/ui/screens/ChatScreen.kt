@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -115,6 +116,7 @@ fun ChatScreen(
     onTypingChanged: (String) -> Unit,
     onLockRoom: () -> Unit,
     onOpenSettings: () -> Unit,
+    isImeVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -124,7 +126,7 @@ fun ChatScreen(
     var fullScreenDoodle by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(messages.size, isImeVisible) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -172,7 +174,7 @@ fun ChatScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 10.dp,
-                        bottom = 84.dp,
+                        bottom = if (isImeVisible) 14.dp else 84.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -195,19 +197,23 @@ fun ChatScreen(
                 }
             }
 
-            // Prominent floating "Thinking of You" heart pulse button
-            ThinkingOfYouButton(
-                onClick = onThinkingOfYou,
+            // Prominent floating "Thinking of You" heart pulse button (hidden while typing)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isImeVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 14.dp),
-            )
+            ) {
+                ThinkingOfYouButton(onClick = onThinkingOfYou)
+            }
         }
 
         // Cozy chat input bar with Question Card button
         Surface(
-            color = TwilightGlass,
-            border = BorderStroke(1.dp, TwilightBorder),
+            color = Color(0xF0141A33),
+            border = BorderStroke(1.dp, TwilightBorderStrong.copy(alpha = 0.7f)),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -319,6 +325,7 @@ fun ChatScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -377,6 +384,7 @@ fun ChatScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

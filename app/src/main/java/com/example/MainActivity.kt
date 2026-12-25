@@ -13,7 +13,13 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -48,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -222,16 +229,25 @@ private fun SecretRoomAuthenticatedHost(
                 onSignOut = performSignOut,
             )
         } else {
+            val density = LocalDensity.current
+            val isImeVisible = WindowInsets.ime.getBottom(density) >
+                WindowInsets.navigationBars.getBottom(density)
             NightSkyBackdrop(scrimAlpha = 0.68f) {
                 Scaffold(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
                     containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets.safeDrawing,
+                    contentWindowInsets = WindowInsets.safeDrawing
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     bottomBar = {
-                        SecretRoomBottomBar(
-                            activeTab = activeTab,
-                            onSelectTab = viewModel::selectTab,
-                        )
+                        if (!isImeVisible) {
+                            SecretRoomBottomBar(
+                                activeTab = activeTab,
+                                onSelectTab = viewModel::selectTab,
+                            )
+                        }
                     },
                 ) { innerPadding ->
                     Crossfade(
@@ -239,7 +255,8 @@ private fun SecretRoomAuthenticatedHost(
                         animationSpec = tween(220),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
                         label = "tab_crossfade",
                     ) { tab ->
                         when (tab) {
@@ -251,6 +268,7 @@ private fun SecretRoomAuthenticatedHost(
                                 myMood = viewModel.myMood(activeRoom),
                                 partnerMood = viewModel.partnerMood(activeRoom),
                                 messages = (messagesState as? UiState.Success)?.data.orEmpty(),
+                                isImeVisible = isImeVisible,
                                 onSendMessage = { text, type ->
                                     viewModel.sendChatMessage(activeRoom, text, type)
                                 },
