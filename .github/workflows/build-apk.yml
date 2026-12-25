@@ -19,13 +19,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install required Android SDK platform if missing
+      - name: Accept Android SDK licenses and ensure SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.0" "platforms;android-36" "build-tools;36.0.0" || true
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          echo "Using SDK at: $SDK_DIR"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          if [ -x "$SDKMANAGER" ]; then
+            (set +o pipefail; yes | "$SDKMANAGER" --licenses > /dev/null) || true
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+            "$SDKMANAGER" --install "platforms;android-37.0" || "$SDKMANAGER" --install "platforms;android-37" || true
+          else
+            echo "::warning::sdkmanager not found at $SDKMANAGER; relying on preinstalled SDK."
+          fi
 
       - name: Restore project debug keystore for Google Sign-In
         run: |
@@ -33,7 +40,7 @@ jobs:
             base64 -d debug.keystore.base64 > debug.keystore
             echo "Restored debug.keystore from debug.keystore.base64"
           else
-            echo "::warning::debug.keystore.base64 not found; generating a temporary debug keystore. Add its SHA-1 to Firebase Console for Google Sign-In."
+            echo "::warning::debug.keystore.base64 not found; generating a temporary debug keystore."
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
